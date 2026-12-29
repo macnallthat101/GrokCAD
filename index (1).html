@@ -1,0 +1,1984 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>GrokCAD Pro — Parametric CAD + Sketcher + FEA + AI</title>
+<style>
+:root{
+  --bg:#2a2a2e; --panel:#1e1e22; --line:#3a3a40; --text:#e6e6e8; --muted:#8a8a92;
+  --accent:#3ddc84; --orange:#ff9f43; --red:#ff6b6b; --blue:#4da3ff; --purple:#b07cff;
+  --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+  font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Arial;overflow:hidden;user-select:none;
+  touch-action:manipulation}
+button,select,input,textarea{font:inherit;color:var(--text);background:#2c2c32;border:1px solid var(--line);
+  border-radius:8px;padding:7px 10px}
+button{cursor:pointer;min-height:36px}button:hover{border-color:#666}button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--orange);border-color:var(--orange);color:#111;font-weight:700}
+button.active{border-color:var(--accent);color:var(--accent);background:#1a2e24}
+
+/* ===== LAYOUT — always show side toolbars on desktop ===== */
+#app{
+  display:grid;
+  height:100dvh;height:100vh;
+  grid-template-rows:calc(48px + var(--safe-top)) 1fr 40px calc(30px + var(--safe-bottom));
+  grid-template-columns:56px 1fr 56px;
+  min-height:0;
+}
+header{
+  grid-column:1/-1;display:flex;align-items:center;gap:6px;
+  padding:0 10px;padding-top:var(--safe-top);
+  background:#18181c;border-bottom:1px solid var(--line);z-index:40;
+}
+.logo{font-weight:800;font-size:15px;white-space:nowrap}
+.logo b{color:var(--accent)}.logo span{font-size:9px;color:var(--orange);margin-left:3px}
+.badge{font-size:10px;padding:2px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.ok{color:var(--accent);border-color:var(--accent)}
+
+/* LEFT & RIGHT TOOLBARS — always visible on every screen size */
+#left,#right{
+  background:#1a1a1e;
+  display:flex !important;
+  flex-direction:column;
+  align-items:center;
+  padding:8px 0;
+  gap:5px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  z-index:50;
+  min-width:56px;
+  width:56px;
+  -webkit-overflow-scrolling:touch;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+#left{border-right:1px solid #3a3a40}
+#right{border-left:1px solid #3a3a40}
+#left button,#right button{
+  width:42px;height:38px;display:grid;place-items:center;padding:0;flex-shrink:0;
+  border-radius:8px;background:#2a2a30;border:1px solid #3a3a40;
+}
+#left button:hover,#right button:hover{border-color:#666;background:#333}
+#left svg,#right svg{width:20px;height:20px;pointer-events:none}
+.sep{width:30px;height:1px;background:#3a3a40;margin:5px 0;flex-shrink:0}
+
+/* MODEL SPACE */
+#viewport{
+  position:relative;
+  background:#3a3a40;           /* medium grey */
+  overflow:hidden;
+  touch-action:none;
+  min-width:0;min-height:0;
+}
+#viewport canvas{display:block;width:100%!important;height:100%!important}
+#noWebGL{
+  display:none;position:absolute;inset:0;place-items:center;text-align:center;
+  background:#3a3a40;color:var(--muted);padding:20px;z-index:2;
+}
+#noWebGL.show{display:grid}
+#noWebGL h3{color:var(--orange);margin:0 0 8px}
+
+#hud{
+  position:absolute;left:10px;top:10px;background:#000b;border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px;font-size:11px;pointer-events:none;z-index:10;
+  max-width:min(240px,55vw);
+}
+#hud b{color:var(--accent)}
+
+#dimLayer{position:absolute;inset:0;pointer-events:none;z-index:12;overflow:hidden}
+.dim-label{
+  position:absolute;pointer-events:auto;background:#000d;border:1px solid var(--accent);
+  color:var(--accent);font-size:11px;padding:2px 7px;border-radius:4px;cursor:pointer;
+  white-space:nowrap;transform:translate(-50%,-50%);user-select:none;z-index:13;
+}
+.dim-label:hover{background:var(--accent);color:#111}
+.dim-label.sketch{border-color:var(--blue);color:var(--blue)}
+.dim-label.sketch:hover{background:var(--blue);color:#111}
+
+#sidePanel{
+  position:absolute;right:64px;top:52px;width:min(280px,calc(100% - 140px));
+  max-height:calc(100% - 160px);overflow:auto;
+  background:#1c1c20f5;backdrop-filter:blur(10px);border:1px solid var(--line);
+  border-radius:10px;padding:12px;z-index:25;display:none;
+}
+#sidePanel.show{display:block}
+#sidePanel h4{margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+#sidePanel .close-btn{background:none;border:none;color:var(--muted);font-size:18px;padding:0 4px;min-height:auto;cursor:pointer}
+.feat{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12px;border-radius:4px}
+.feat:hover{background:#2a2a30}.feat.sel{background:#1a2e24;color:var(--accent)}
+.feat .del{color:var(--red);padding:0 6px;font-size:15px}
+
+#tabs{
+  display:flex;align-items:center;gap:4px;padding:0 8px;
+  background:#161618;border-top:1px solid var(--line);overflow-x:auto;
+}
+#tabs button{padding:6px 14px;font-size:12px;flex-shrink:0;min-height:32px}
+#tabs button.active{border-color:var(--accent);color:var(--accent)}
+body.sim #tabs button.active{border-color:var(--purple);color:var(--purple)}
+
+#status{
+  display:flex;align-items:center;padding:0 12px;padding-bottom:var(--safe-bottom);
+  background:#0e0e10;border-top:1px solid var(--line);font-size:11px;color:var(--muted);gap:6px;
+}
+#status b{color:var(--accent)}#status .err{color:var(--red)}
+
+#legend{
+  position:absolute;left:10px;bottom:50px;display:none;align-items:center;gap:8px;
+  background:#000b;border:1px solid var(--purple);border-radius:8px;padding:6px 10px;z-index:10;font-size:11px;
+}
+#legend.show{display:flex}
+#legend .bar{width:110px;height:10px;border-radius:4px;background:linear-gradient(90deg,#00007f,#0093ff,#3ddc84,#ffef3d,#ff6b6b)}
+
+#planeBar{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  display:none;gap:4px;z-index:15;background:#000b;padding:4px;border-radius:8px;border:1px solid var(--line);
+}
+#planeBar.show{display:flex}
+#planeBar button{padding:5px 12px;font-size:12px;min-height:30px}
+#planeBar button.active{background:var(--blue);border-color:var(--blue);color:#111;font-weight:700}
+
+/* Mobile bar not needed — sidebars stay visible on all sizes */
+#mobileBar{display:none}
+
+/* Narrow screens: keep toolbars visible as thin edge strips */
+@media (max-width:720px){
+  #app{
+    grid-template-columns:48px 1fr 48px;
+  }
+  #left,#right{
+    min-width:48px;width:48px;
+    padding:6px 0;gap:4px;
+  }
+  #left button,#right button{
+    width:38px;height:36px;
+  }
+  #left svg,#right svg{width:18px;height:18px}
+  #sidePanel{
+    right:52px;left:52px;width:auto;
+    max-height:calc(100% - 140px);
+  }
+  .logo span{display:none}
+}
+
+@media (max-width:420px){
+  #app{
+    grid-template-columns:44px 1fr 44px;
+  }
+  #left,#right{
+    min-width:44px;width:44px;
+  }
+  #left button,#right button{
+    width:36px;height:34px;
+  }
+}
+
+/* Modals */
+#aiModal,#dimModal,#helpModal,#keyModal{
+  display:none;position:fixed;inset:0;background:#000c;z-index:100;place-items:center;padding:16px;
+}
+#aiModal.show,#dimModal.show,#helpModal.show,#keyModal.show{display:grid}
+.modal-box{
+  background:#1c1c20;border:1px solid var(--accent);border-radius:14px;padding:16px;
+  width:min(420px,96vw);max-height:85vh;overflow:auto;box-shadow:0 12px 40px #000a;
+}
+.modal-box h3{margin:0 0 10px;color:var(--accent);font-size:16px}
+.modal-box textarea{width:100%;min-height:90px;resize:vertical;margin:8px 0}
+.modal-box .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.modal-box .row button{flex:1;min-width:90px}
+#aiResponse{margin-top:10px;padding:8px;background:#121214;border-radius:8px;font-size:12px;
+  max-height:180px;overflow:auto;white-space:pre-wrap;display:none}
+#aiResponse.show{display:block}
+.input-row{display:flex;justify-content:space-between;align-items:center;margin:5px 0;font-size:12px;color:var(--muted)}
+.input-row input{width:90px;text-align:right}
+kbd{background:#333;border:1px solid #555;border-radius:3px;padding:1px 5px;font-size:11px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">Grok<b>CAD</b> <span>PRO</span></div>
+    <span class="badge ok" id="badge">IDLE</span>
+    <span class="badge" id="modeBadge">MODEL</span>
+    <div style="flex:1"></div>
+    <button id="btnUndo" title="Undo" style="min-width:38px">↶</button>
+    <button id="btnRedo" title="Redo" style="min-width:38px">↷</button>
+    <button id="btnMore" title="More" style="min-width:38px">⋯</button>
+  </header>
+
+  <!-- LEFT TOOLBAR -->
+  <nav id="left" aria-label="Tools"></nav>
+
+  <!-- MODEL SPACE -->
+  <main id="viewport">
+    <div id="noWebGL">
+      <div>
+        <h3>WebGL not available</h3>
+        <p>This browser/device cannot create a 3D context.<br>UI still works — try Chrome or Edge.</p>
+      </div>
+    </div>
+    <div id="hud">
+      <div>Features: <b id="hN">0</b></div>
+      <div>Mass: <b id="hMass">0 kg</b></div>
+      <div>Vol: <b id="hVol">0 cm³</b></div>
+      <div>CoM: <b id="hCom">—</b></div>
+      <div>Sel: <b id="hSel">—</b></div>
+      <div style="color:var(--muted);font-size:10px;margin-top:4px">Double-tap empty → AI · H Help</div>
+    </div>
+    <div id="dimLayer"></div>
+    <div id="planeBar">
+      <button data-plane="xy" class="active">XY</button>
+      <button data-plane="xz">XZ</button>
+      <button data-plane="yz">YZ</button>
+    </div>
+    <div id="sidePanel">
+      <h4><span id="panelTitle">Feature Tree</span> <button class="close-btn" id="panelClose">×</button></h4>
+      <div id="panelBody"></div>
+    </div>
+    <div id="legend"><span id="legMin">0</span><div class="bar"></div><span id="legMax">0</span></div>
+  </main>
+
+  <!-- RIGHT TOOLBAR -->
+  <nav id="right" aria-label="Actions"></nav>
+
+  <footer id="tabs">
+    <button class="active" data-mode="model">Model</button>
+    <button data-mode="sketch">Sketch</button>
+    <button data-mode="sim">FEA</button>
+  </footer>
+  <footer id="status"><b>Status:</b> <span id="msg">Starting…</span></footer>
+</div>
+
+<div id="mobileBar">
+  <button id="mobLeft">Tools</button>
+  <button id="mobRight">Actions</button>
+</div>
+
+<!-- AI Modal -->
+<div id="aiModal">
+  <div class="modal-box">
+    <h3>AI Assistant (Groq)</h3>
+    <p style="margin:0 0 6px;font-size:12px;color:var(--muted)">Describe a change. Example: “make the plate 200×150×10” or “add a Ø20 hole”.</p>
+    <textarea id="aiPrompt" placeholder="What would you like to change?"></textarea>
+    <div class="row">
+      <button id="aiRun" class="primary">Apply with AI</button>
+      <button id="aiCancel">Cancel</button>
+    </div>
+    <div id="aiResponse"></div>
+  </div>
+</div>
+
+<div id="dimModal">
+  <div class="modal-box">
+    <h3 id="dimTitle">Edit Dimension</h3>
+    <div class="input-row"><span id="dimLabel">Value</span><input type="number" id="dimValue" step="0.1"/></div>
+    <div class="row">
+      <button id="dimApply" class="primary">Apply</button>
+      <button id="dimCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="keyModal">
+  <div class="modal-box">
+    <h3>Groq API Key</h3>
+    <p style="font-size:12px;color:var(--muted)">Stored only in this browser. Get a free key at console.groq.com</p>
+    <input type="password" id="apiKeyIn" placeholder="gsk_..." style="width:100%;margin:8px 0"/>
+    <div class="row">
+      <button id="keySave" class="primary">Save</button>
+      <button id="keyCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="helpModal">
+  <div class="modal-box">
+    <h3 style="color:var(--accent)">GrokCAD Pro</h3>
+    <p style="font-size:13px;line-height:1.55">
+      <b>Model</b> — parametric solids, real CSG holes, interactive dimensions.<br>
+      <b>Sketch</b> — select XY / XZ / YZ plane → draw → Extrude.<br>
+      <b>FEA</b> — fixtures + forces → local tetrahedral solver + AI interpretation.<br><br>
+      <kbd>Double-tap</kbd> empty space → AI prompt<br>
+      <kbd>Ctrl+Z</kbd> Undo · <kbd>Del</kbd> Delete · <kbd>F</kbd> Fit · <kbd>D</kbd> Dup · <kbd>M</kbd> Mirror · <kbd>H</kbd> Help<br>
+      Tap any green/blue dimension label to edit.
+    </p>
+    <p style="color:var(--orange);font-size:11px;margin-top:8px">Educational FEA — not a certified engineering solver.</p>
+    <button id="helpClose" style="width:100%;margin-top:10px">Close</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js",
+    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.16/build/index.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+
+/* ========== MATERIALS ========== */
+const MATLIB = {
+  'Steel (A36)':[200e3,250,7850,.3],
+  'Aluminium 6061':[68.9e3,276,2700,.33],
+  'Stainless 304':[193e3,215,8000,.29],
+  'Titanium Ti-6Al-4V':[113.8e3,880,4430,.34],
+  'ABS':[2.3e3,40,1040,.35],
+  'Nylon 6':[2.7e3,70,1150,.4],
+  'Concrete':[30e3,20,2400,.2]
+};
+const matProps = k => {
+  const v = MATLIB[k] || MATLIB['Steel (A36)'];
+  return {E:v[0], ys:v[1], rho:v[2], nu:v[3]};
+};
+
+/* ========== STATE ========== */
+const state = {
+  features: [], selected: null, counter: 0, material: 'Steel (A36)',
+  sketchPlane: 'xy'
+};
+const sketch = { entities: [], tool: 'line', drawing: null, selected: null };
+const sim = { bcs: [], results: null, meshDensity: 7, pending: null };
+const history = { stack: [], index: -1, max: 40, lock: false };
+let mode = 'model', pending = null;
+let scene, camera, renderer, group, sketchGroup, planeGroup, dimGroup, csgEval;
+let hasWebGL = false;
+let lastTap = 0;
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const status = (t, err) => { $('#msg').innerHTML = err ? `<span class="err">${t}</span>` : t; };
+
+/* ========== HISTORY ========== */
+function snap() {
+  if (history.lock) return;
+  const s = {
+    features: JSON.parse(JSON.stringify(state.features.map(f => { const c={...f}; delete c._geom; return c; }))),
+    selectedId: state.selected?.id ?? null,
+    counter: state.counter,
+    material: state.material,
+    sketchPlane: state.sketchPlane,
+    bcs: sim.bcs.map(b => ({...b, point:{x:b.point.x,y:b.point.y,z:b.point.z}})),
+    sketch: JSON.parse(JSON.stringify(sketch.entities))
+  };
+  history.stack = history.stack.slice(0, history.index + 1);
+  history.stack.push(s);
+  if (history.stack.length > history.max) history.stack.shift();
+  history.index = history.stack.length - 1;
+  $('#btnUndo').disabled = history.index <= 0;
+  $('#btnRedo').disabled = history.index >= history.stack.length - 1;
+}
+function restore(s) {
+  history.lock = true;
+  state.features = JSON.parse(JSON.stringify(s.features));
+  state.counter = s.counter;
+  state.selected = state.features.find(f => f.id === s.selectedId) || null;
+  state.material = s.material;
+  state.sketchPlane = s.sketchPlane || 'xy';
+  sim.bcs = (s.bcs || []).map(b => ({...b, point: new THREE.Vector3(b.point.x, b.point.y, b.point.z)}));
+  sketch.entities = s.sketch || [];
+  rebuild(); analyse(); renderSketch(); updatePlaneVisual(); clearResults(); updateDims();
+  history.lock = false;
+  $('#btnUndo').disabled = history.index <= 0;
+  $('#btnRedo').disabled = history.index >= history.stack.length - 1;
+}
+function undo() {
+  if (history.index <= 0) return status('Nothing to undo', true);
+  history.index--; restore(history.stack[history.index]); status('Undo');
+}
+function redo() {
+  if (history.index >= history.stack.length - 1) return status('Nothing to redo', true);
+  history.index++; restore(history.stack[history.index]); status('Redo');
+}
+
+/* ========== GEOMETRY ========== */
+function volume(f) {
+  if (f.type === 'hole') return -Math.PI * (f.od/2)**2 * (f.depth || 20);
+  if (f.type === 'box') return f.w * f.h * f.d;
+  if (f.type === 'plate') return f.w * f.t * f.d;
+  if (f.type === 'cylinder' || f.type === 'flange') return Math.PI * (f.od/2)**2 * (f.len || f.t);
+  if (f.type === 'pipe') return Math.PI * ((f.od/2)**2 - (f.id/2)**2) * f.len;
+  if (f.type === 'bracket') return (f.a * f.b - (f.a - f.t) * (f.b - f.t)) * f.w;
+  if (f.type === 'extrude') return Math.abs(f.vol || 0);
+  return 0;
+}
+function geomFor(f) {
+  if (f.type === 'box') return new THREE.BoxGeometry(f.w, f.h, f.d);
+  if (f.type === 'plate') return new THREE.BoxGeometry(f.w, f.t, f.d);
+  if (f.type === 'hole') return new THREE.CylinderGeometry(f.od/2, f.od/2, f.depth || 20, 32);
+  if (f.type === 'cylinder' || f.type === 'flange') return new THREE.CylinderGeometry(f.od/2, f.od/2, f.len || f.t, 48);
+  if (f.type === 'pipe') return new THREE.CylinderGeometry(f.od/2, f.od/2, f.len, 48);
+  if (f.type === 'bracket') {
+    const s = new THREE.Shape();
+    s.moveTo(0,0); s.lineTo(f.a,0); s.lineTo(f.a,f.b); s.lineTo(f.a-f.t,f.b);
+    s.lineTo(f.a-f.t,f.t); s.lineTo(0,f.t); s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, {depth:f.w, bevelEnabled:false});
+    g.rotateY(Math.PI/2); g.translate(f.w/2, f.b/2, 0); return g;
+  }
+  if (f.type === 'extrude' && f._geom) return f._geom.clone();
+  return new THREE.BoxGeometry(40,40,40);
+}
+function makeMesh(f) {
+  const g = geomFor(f);
+  const isHole = f.type === 'hole';
+  const mat = new THREE.MeshStandardMaterial({
+    color: isHole ? 0x111111 : (f.type === 'pipe' ? 0x4da3ff : 0x3ddc84),
+    metalness: 0.22, roughness: 0.55, transparent: true, opacity: isHole ? 0.6 : 0.95,
+    side: isHole ? THREE.DoubleSide : THREE.FrontSide
+  });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.position.set(f.x||0, f.y||0, f.z||0);
+  mesh.userData.feature = f;
+  if (!isHole) {
+    try {
+      const edges = new THREE.EdgesGeometry(g, 18);
+      mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({color:0x111, transparent:true, opacity:0.4})));
+    } catch(e){}
+  }
+  return mesh;
+}
+function seat(f) {
+  if (f.type === 'hole') f.y = (f.depth||20)/2;
+  else if (['box','plate','bracket'].includes(f.type)) f.y = (f.h||f.t||f.b||0)/2;
+  else f.y = (f.len||f.t||20)/2;
+}
+function rebuild() {
+  if (!group) return;
+  while (group.children.length) {
+    const c = group.children[0]; group.remove(c);
+    if (c.geometry) c.geometry.dispose();
+  }
+  const solids = state.features.filter(f => f.type !== 'hole');
+  const holes = state.features.filter(f => f.type === 'hole');
+  csgEval = csgEval || new Evaluator();
+
+  solids.forEach(f => {
+    let mesh = makeMesh(f);
+    if (holes.length) {
+      try {
+        let brush = new Brush(mesh.geometry.clone(), mesh.material.clone());
+        brush.position.copy(mesh.position);
+        brush.updateMatrixWorld(true);
+        holes.forEach(h => {
+          const hg = new THREE.CylinderGeometry((h.od||10)/2, (h.od||10)/2, (h.depth||20)*1.1, 28);
+          const hb = new Brush(hg, mesh.material.clone());
+          hb.position.set(h.x||0, h.y||0, h.z||0);
+          hb.updateMatrixWorld(true);
+          brush = csgEval.evaluate(brush, hb, SUBTRACTION);
+        });
+        mesh = brush;
+        mesh.userData.feature = f;
+        mesh.material = new THREE.MeshStandardMaterial({
+          color: state.selected === f ? 0xff9f43 : 0x3ddc84,
+          metalness:0.22, roughness:0.55, transparent:true, opacity:0.95
+        });
+        try {
+          const edges = new THREE.EdgesGeometry(mesh.geometry, 18);
+          mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({color:0x111, transparent:true, opacity:0.35})));
+        } catch(e){}
+      } catch(e) {
+        if (state.selected === f) mesh.material.color.set(0xff9f43);
+      }
+    } else if (state.selected === f) {
+      mesh.material.color.set(0xff9f43);
+    }
+    group.add(mesh);
+  });
+  $('#hN').textContent = state.features.length;
+  $('#hSel').textContent = state.selected?.name || '—';
+  if (mode === 'model') renderFeatureList();
+  updateDims();
+}
+function analyse() {
+  let v = 0, mx = 0, my = 0, mz = 0, mSum = 0;
+  const mp = matProps(state.material);
+  state.features.forEach(f => {
+    const vol = volume(f); v += vol;
+    const m = Math.max(0, vol) / 1e9 * mp.rho;
+    if (m > 0) { mx += m*(f.x||0); my += m*(f.y||0); mz += m*(f.z||0); mSum += m; }
+  });
+  const mass = Math.max(0, v) / 1e9 * mp.rho;
+  $('#hMass').textContent = mass.toFixed(3) + ' kg';
+  $('#hVol').textContent = (Math.max(0,v)/1000).toFixed(2) + ' cm³';
+  $('#hCom').textContent = mSum > 0 ? `${(mx/mSum).toFixed(1)}, ${(my/mSum).toFixed(1)}, ${(mz/mSum).toFixed(1)}` : '—';
+  $('#badge').textContent = state.features.length ? 'READY' : 'IDLE';
+  $('#badge').className = 'badge ok';
+  return mass;
+}
+
+/* ========== DIMENSIONS ========== */
+/* ========== DIMENSION LINES (3D) + labels ========== */
+const DIM_COLOR = 0x3ddc84;
+const DIM_COLOR_SKETCH = 0x4da3ff;
+const DIM_OFFSET = 14; // distance of dim line from feature face
+
+function clearDimLines() {
+  if (!dimGroup) return;
+  while (dimGroup.children.length) {
+    const c = dimGroup.children[0];
+    dimGroup.remove(c);
+    c.geometry?.dispose();
+    if (c.material) c.material.dispose?.();
+  }
+}
+
+/** Draw a linear dimension between p1 and p2, offset along `off` direction */
+function drawLinearDim(p1, p2, off, labelPos, text, color) {
+  if (!dimGroup) return;
+  const mat = new THREE.LineBasicMaterial({ color: color || DIM_COLOR, transparent: true, opacity: 0.9 });
+  const tick = 4; // tick length
+
+  // Extension lines from feature to dimension line
+  const a1 = p1.clone();
+  const a2 = p1.clone().add(off);
+  const b1 = p2.clone();
+  const b2 = p2.clone().add(off);
+
+  // Dimension line
+  const d1 = a2.clone();
+  const d2 = b2.clone();
+
+  // Direction along dim line for ticks
+  const dir = d2.clone().sub(d1).normalize();
+  const perp = off.clone().normalize();
+
+  // Tick marks at ends (perpendicular to dim line, in the offset plane)
+  const tLen = tick;
+  const tickA1 = d1.clone().addScaledVector(perp, tLen * 0.3);
+  const tickA2 = d1.clone().addScaledVector(perp, -tLen * 0.5);
+  const tickB1 = d2.clone().addScaledVector(perp, tLen * 0.3);
+  const tickB2 = d2.clone().addScaledVector(perp, -tLen * 0.5);
+
+  const pts = [
+    // extension 1
+    a1, a2,
+    // extension 2
+    b1, b2,
+    // dimension line
+    d1, d2,
+    // ticks
+    tickA1, tickA2,
+    tickB1, tickB2
+  ];
+
+  // Draw as separate segments
+  const segs = [
+    [a1, a2], [b1, b2], [d1, d2], [tickA1, tickA2], [tickB1, tickB2]
+  ];
+  segs.forEach(([u, v]) => {
+    const g = new THREE.BufferGeometry().setFromPoints([u, v]);
+    dimGroup.add(new THREE.Line(g, mat));
+  });
+
+  // Small arrow heads (simple V)
+  const arrowLen = 3.5;
+  const arrowW = 1.8;
+  const side = new THREE.Vector3().crossVectors(dir, perp).normalize();
+  if (side.lengthSq() < 0.01) side.set(0, 1, 0);
+
+  // Arrow at d1 (pointing toward d2)
+  const arr1a = d1.clone().addScaledVector(dir, arrowLen).addScaledVector(side, arrowW);
+  const arr1b = d1.clone().addScaledVector(dir, arrowLen).addScaledVector(side, -arrowW);
+  dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([arr1a, d1, arr1b]), mat));
+
+  // Arrow at d2 (pointing toward d1)
+  const arr2a = d2.clone().addScaledVector(dir, -arrowLen).addScaledVector(side, arrowW);
+  const arr2b = d2.clone().addScaledVector(dir, -arrowLen).addScaledVector(side, -arrowW);
+  dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([arr2a, d2, arr2b]), mat));
+}
+
+function drawDiameterDim(center, radius, axisY, text, color) {
+  if (!dimGroup) return;
+  const mat = new THREE.LineBasicMaterial({ color: color || DIM_COLOR, transparent: true, opacity: 0.9 });
+  // Horizontal diameter line through center
+  const p1 = new THREE.Vector3(center.x - radius, center.y, center.z);
+  const p2 = new THREE.Vector3(center.x + radius, center.y, center.z);
+  dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), mat));
+  // End ticks
+  const t = 3;
+  dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(p1.x, p1.y - t, p1.z), new THREE.Vector3(p1.x, p1.y + t, p1.z)
+  ]), mat));
+  dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(p2.x, p2.y - t, p2.z), new THREE.Vector3(p2.x, p2.y + t, p2.z)
+  ]), mat));
+}
+
+function updateDims() {
+  const layer = $('#dimLayer');
+  if (!layer || !camera || !renderer) return;
+  layer.innerHTML = '';
+  clearDimLines();
+  if (mode === 'sim' && sim.results) return;
+
+  if (mode === 'model' || mode === 'sketch') {
+    state.features.forEach(f => {
+      const cx = f.x || 0, cy = f.y || 0, cz = f.z || 0;
+
+      if (f.type === 'hole') {
+        const r = (f.od || 16) / 2;
+        const depth = f.depth || 20;
+        drawDiameterDim({x: cx, y: cy + depth/2, z: cz}, r, 1, `Ø${f.od}`, DIM_COLOR);
+        addDimLabel(f, 'od', `Ø${f.od}`, cx, cy + depth/2 + 8, cz);
+      } else if (f.type === 'box') {
+        const hw = f.w/2, hh = f.h/2, hd = f.d/2;
+        // Width (along X) — dim line above, front face
+        {
+          const p1 = new THREE.Vector3(cx - hw, cy + hh, cz - hd);
+          const p2 = new THREE.Vector3(cx + hw, cy + hh, cz - hd);
+          const off = new THREE.Vector3(0, DIM_OFFSET, -DIM_OFFSET * 0.3);
+          drawLinearDim(p1, p2, off, null, `${f.w}`, DIM_COLOR);
+          addDimLabel(f, 'w', `${f.w}`, cx, cy + hh + DIM_OFFSET + 2, cz - hd - 4);
+        }
+        // Height (along Y) — dim line to the right
+        {
+          const p1 = new THREE.Vector3(cx + hw, cy - hh, cz);
+          const p2 = new THREE.Vector3(cx + hw, cy + hh, cz);
+          const off = new THREE.Vector3(DIM_OFFSET, 0, 0);
+          drawLinearDim(p1, p2, off, null, `${f.h}`, DIM_COLOR);
+          addDimLabel(f, 'h', `${f.h}`, cx + hw + DIM_OFFSET + 4, cy, cz);
+        }
+        // Depth (along Z) — dim line to the left
+        {
+          const p1 = new THREE.Vector3(cx - hw, cy + hh, cz - hd);
+          const p2 = new THREE.Vector3(cx - hw, cy + hh, cz + hd);
+          const off = new THREE.Vector3(-DIM_OFFSET, DIM_OFFSET * 0.3, 0);
+          drawLinearDim(p1, p2, off, null, `${f.d}`, DIM_COLOR);
+          addDimLabel(f, 'd', `${f.d}`, cx - hw - DIM_OFFSET - 2, cy + hh + 4, cz);
+        }
+      } else if (f.type === 'plate') {
+        const hw = f.w/2, ht = f.t/2, hd = f.d/2;
+        // Width
+        {
+          const p1 = new THREE.Vector3(cx - hw, cy + ht, cz - hd);
+          const p2 = new THREE.Vector3(cx + hw, cy + ht, cz - hd);
+          const off = new THREE.Vector3(0, DIM_OFFSET, -DIM_OFFSET * 0.25);
+          drawLinearDim(p1, p2, off, null, `${f.w}`, DIM_COLOR);
+          addDimLabel(f, 'w', `${f.w}`, cx, cy + ht + DIM_OFFSET + 2, cz - hd - 4);
+        }
+        // Depth
+        {
+          const p1 = new THREE.Vector3(cx + hw, cy + ht, cz - hd);
+          const p2 = new THREE.Vector3(cx + hw, cy + ht, cz + hd);
+          const off = new THREE.Vector3(DIM_OFFSET, DIM_OFFSET * 0.2, 0);
+          drawLinearDim(p1, p2, off, null, `${f.d}`, DIM_COLOR);
+          addDimLabel(f, 'd', `${f.d}`, cx + hw + DIM_OFFSET + 4, cy + ht + 2, cz);
+        }
+        // Thickness
+        {
+          const p1 = new THREE.Vector3(cx - hw, cy - ht, cz);
+          const p2 = new THREE.Vector3(cx - hw, cy + ht, cz);
+          const off = new THREE.Vector3(-DIM_OFFSET, 0, 0);
+          drawLinearDim(p1, p2, off, null, `t${f.t}`, DIM_COLOR);
+          addDimLabel(f, 't', `t${f.t}`, cx - hw - DIM_OFFSET - 2, cy, cz);
+        }
+      } else if (f.type === 'cylinder' || f.type === 'flange') {
+        const r = (f.od || 40) / 2;
+        const len = f.len || f.t || 20;
+        drawDiameterDim({x: cx, y: cy, z: cz}, r, 1, `Ø${f.od}`, DIM_COLOR);
+        addDimLabel(f, 'od', `Ø${f.od}`, cx + r + 8, cy, cz);
+        // Length
+        {
+          const p1 = new THREE.Vector3(cx + r, cy - len/2, cz);
+          const p2 = new THREE.Vector3(cx + r, cy + len/2, cz);
+          const off = new THREE.Vector3(DIM_OFFSET, 0, 0);
+          drawLinearDim(p1, p2, off, null, `${len}`, DIM_COLOR);
+          addDimLabel(f, f.len ? 'len' : 't', `${len}`, cx + r + DIM_OFFSET + 4, cy, cz);
+        }
+      } else if (f.type === 'pipe') {
+        const r = (f.od || 40) / 2;
+        const len = f.len || 100;
+        drawDiameterDim({x: cx, y: cy, z: cz}, r, 1, `Ø${f.od}`, DIM_COLOR);
+        addDimLabel(f, 'od', `Ø${f.od}`, cx + r + 8, cy, cz);
+        {
+          const p1 = new THREE.Vector3(cx + r, cy - len/2, cz);
+          const p2 = new THREE.Vector3(cx + r, cy + len/2, cz);
+          const off = new THREE.Vector3(DIM_OFFSET, 0, 0);
+          drawLinearDim(p1, p2, off, null, `${len}`, DIM_COLOR);
+          addDimLabel(f, 'len', `${len}`, cx + r + DIM_OFFSET + 4, cy, cz);
+        }
+      }
+    });
+  }
+
+  if (mode === 'sketch') {
+    sketch.entities.forEach((e, idx) => {
+      if (e.type === 'line' && e.points?.length === 2) {
+        const a = e.points[0], b = e.points[1];
+        const wa = planeToWorld(a), wb = planeToWorld(b);
+        const p1 = new THREE.Vector3(wa.x, wa.y + 0.3, wa.z);
+        const p2 = new THREE.Vector3(wb.x, wb.y + 0.3, wb.z);
+        const mid = p1.clone().add(p2).multiplyScalar(0.5);
+        // Offset perpendicular in plane
+        const dir = p2.clone().sub(p1);
+        const off = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(DIM_OFFSET * 0.6);
+        if (off.lengthSq() < 0.01) off.set(0, DIM_OFFSET * 0.5, 0);
+        drawLinearDim(p1, p2, off, null, null, DIM_COLOR_SKETCH);
+        const len = Math.hypot(b.x - a.x, b.z - a.z).toFixed(1);
+        const lp = mid.clone().add(off);
+        addSketchDim(e, idx, len, lp.x, lp.y, lp.z);
+      } else if (e.type === 'rect' && e.points?.length === 2) {
+        const [a, b] = e.points;
+        const w = Math.abs(b.x - a.x), h = Math.abs(b.z - a.z);
+        const wa = planeToWorld({x: Math.min(a.x,b.x), z: Math.min(a.z,b.z)});
+        const wb = planeToWorld({x: Math.max(a.x,b.x), z: Math.min(a.z,b.z)});
+        const wc = planeToWorld({x: Math.max(a.x,b.x), z: Math.max(a.z,b.z)});
+        // Width dim
+        {
+          const p1 = new THREE.Vector3(wa.x, 0.3, wa.z);
+          const p2 = new THREE.Vector3(wb.x, 0.3, wb.z);
+          const off = new THREE.Vector3(0, 0, -DIM_OFFSET * 0.5);
+          drawLinearDim(p1, p2, off, null, null, DIM_COLOR_SKETCH);
+        }
+        // Height dim
+        {
+          const p1 = new THREE.Vector3(wb.x, 0.3, wb.z);
+          const p2 = new THREE.Vector3(wc.x, 0.3, wc.z);
+          const off = new THREE.Vector3(DIM_OFFSET * 0.5, 0, 0);
+          drawLinearDim(p1, p2, off, null, null, DIM_COLOR_SKETCH);
+        }
+        addSketchDim(e, idx, `${w.toFixed(1)}×${h.toFixed(1)}`, (wa.x+wc.x)/2, 0.5, (wa.z+wc.z)/2);
+      } else if (e.type === 'circle') {
+        const c = e.points[0];
+        const wc = planeToWorld(c);
+        drawDiameterDim({x: wc.x, y: 0.3, z: wc.z}, e.r, 1, null, DIM_COLOR_SKETCH);
+        addSketchDim(e, idx, `Ø${(e.r*2).toFixed(1)}`, wc.x + e.r + 6, 0.5, wc.z);
+      }
+    });
+  }
+}
+function worldToScreen(x, y, z) {
+  const v = new THREE.Vector3(x, y, z);
+  v.project(camera);
+  const rect = renderer.domElement.getBoundingClientRect();
+  return {
+    x: (v.x * 0.5 + 0.5) * rect.width,
+    y: (-v.y * 0.5 + 0.5) * rect.height
+  };
+}
+function addDimLabel(f, key, text, x, y, z) {
+  if (!renderer) return;
+  const scr = worldToScreen(x, y, z);
+  if (scr.x < -30 || scr.y < -30 || scr.x > renderer.domElement.clientWidth + 30 || scr.y > renderer.domElement.clientHeight + 30) return;
+  const el = document.createElement('div');
+  el.className = 'dim-label';
+  el.textContent = text;
+  el.style.left = scr.x + 'px';
+  el.style.top = scr.y + 'px';
+  el.onclick = (ev) => { ev.stopPropagation(); openDimEdit(f, key, text); };
+  $('#dimLayer').appendChild(el);
+}
+function addSketchDim(e, idx, text, x, y, z) {
+  if (!renderer) return;
+  const scr = worldToScreen(x, y, z);
+  if (scr.x < -30 || scr.y < -30 || scr.x > renderer.domElement.clientWidth + 30 || scr.y > renderer.domElement.clientHeight + 30) return;
+  const el = document.createElement('div');
+  el.className = 'dim-label sketch';
+  el.textContent = text;
+  el.style.left = scr.x + 'px';
+  el.style.top = scr.y + 'px';
+  el.onclick = (ev) => {
+    ev.stopPropagation();
+    if (e.type === 'circle') openDimEdit({type:'sketch-circle', entity:e}, 'r', (e.r*2).toFixed(1));
+    else if (e.type === 'line') openDimEdit({type:'sketch-line', entity:e}, 'len', text);
+    else if (e.type === 'rect') openDimEdit({type:'sketch-rect', entity:e}, 'size', text);
+  };
+  $('#dimLayer').appendChild(el);
+}
+function openDimEdit(target, key, currentText) {
+  const modal = $('#dimModal');
+  let val = 0;
+  if (target.type === 'sketch-circle') { $('#dimLabel').textContent = 'Diameter'; val = target.entity.r * 2; }
+  else if (target.type === 'sketch-line') {
+    $('#dimLabel').textContent = 'Length';
+    const a = target.entity.points[0], b = target.entity.points[1];
+    val = Math.hypot(b.x-a.x, b.z-a.z);
+  } else if (target.type === 'sketch-rect') {
+    $('#dimLabel').textContent = 'Width';
+    const a = target.entity.points[0], b = target.entity.points[1];
+    val = Math.abs(b.x - a.x);
+  } else {
+    $('#dimLabel').textContent = key.toUpperCase();
+    val = target[key];
+  }
+  $('#dimValue').value = val;
+  modal.classList.add('show');
+  $('#dimValue').focus(); $('#dimValue').select();
+
+  const apply = () => {
+    const v = parseFloat($('#dimValue').value);
+    if (!(v > 0)) return status('Invalid value', true);
+    if (target.type === 'sketch-circle') {
+      target.entity.r = v / 2; renderSketch(); updateDims(); snap();
+    } else if (target.type === 'sketch-line') {
+      const a = target.entity.points[0], b = target.entity.points[1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      b.x = a.x + dx * (v / len); b.z = a.z + dz * (v / len);
+      renderSketch(); updateDims(); snap();
+    } else if (target.type === 'sketch-rect') {
+      const a = target.entity.points[0], b = target.entity.points[1];
+      const signX = Math.sign(b.x - a.x) || 1;
+      b.x = a.x + signX * v;
+      renderSketch(); updateDims(); snap();
+    } else {
+      target[key] = v;
+      if (['box','plate','cylinder','pipe','flange','bracket','hole'].includes(target.type)) seat(target);
+      rebuild(); analyse(); snap();
+    }
+    modal.classList.remove('show');
+    status('Dimension updated');
+  };
+  $('#dimApply').onclick = apply;
+  $('#dimCancel').onclick = () => modal.classList.remove('show');
+  $('#dimValue').onkeydown = e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') modal.classList.remove('show'); };
+}
+
+/* ========== FEATURES ========== */
+function addFeature(type, p = {}) {
+  state.counter++;
+  const defaults = {
+    box: {w:100, h:60, d:80},
+    plate: {w:180, d:130, t:12},
+    cylinder: {od:40, len:100},
+    pipe: {od:40, id:28, len:160},
+    flange: {od:100, t:14},
+    bracket: {a:100, b:80, t:10, w:50},
+    hole: {od:16, depth:20}
+  };
+  const f = {
+    id: state.counter,
+    name: type[0].toUpperCase() + type.slice(1) + ' ' + state.counter,
+    type, x:0, y:0, z:0,
+    ...defaults[type], ...p
+  };
+  state.features.push(f);
+  state.selected = f;
+  rebuild(); analyse(); snap();
+  status('Added ' + f.name);
+  return f;
+}
+function duplicateSelected() {
+  if (!state.selected) return status('Select a feature', true);
+  const c = JSON.parse(JSON.stringify(state.selected));
+  delete c._geom;
+  state.counter++; c.id = state.counter; c.name += ' copy';
+  c.x = (c.x||0) + 30; c.z = (c.z||0) + 20;
+  state.features.push(c); state.selected = c;
+  rebuild(); analyse(); snap(); status('Duplicated');
+}
+function mirrorSelected() {
+  if (!state.selected) return status('Select a feature', true);
+  const c = JSON.parse(JSON.stringify(state.selected));
+  delete c._geom;
+  state.counter++; c.id = state.counter; c.name += ' mirror';
+  c.x = -(c.x||0);
+  state.features.push(c); state.selected = c;
+  rebuild(); analyse(); snap(); status('Mirrored');
+}
+
+/* ========== SKETCH + PLANES ========== */
+function updatePlaneVisual() {
+  if (!planeGroup) return;
+  while (planeGroup.children.length) planeGroup.remove(planeGroup.children[0]);
+
+  // Always-visible light-grey grid on XY (model space definition)
+  const grid = new THREE.GridHelper(500, 25, 0x666666, 0x4a4a4e);
+  grid.position.y = 0.02;
+  planeGroup.add(grid);
+
+  // Axes helper — clearly defines the coordinate system
+  const axes = new THREE.AxesHelper(100);
+  planeGroup.add(axes);
+
+  // X, Y, Z datum labels at the origin axes
+  function makeAxisLabel(text, color, pos) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = color;
+    ctx.font = 'bold 84px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 64, 68);
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    spr.scale.set(28, 28, 1);
+    spr.position.copy(pos);
+    return spr;
+  }
+  planeGroup.add(makeAxisLabel('X', '#ff5252', new THREE.Vector3(118, 0, 0)));
+  planeGroup.add(makeAxisLabel('Y', '#4caf50', new THREE.Vector3(0, 118, 0)));
+  planeGroup.add(makeAxisLabel('Z', '#2196f3', new THREE.Vector3(0, 0, 118)));
+
+  // Datum planes through the origin: XY, XZ, YZ
+  const datumPlane = (w, h, color, rot) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+    );
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    return m;
+  };
+  planeGroup.add(datumPlane(300, 300, 0x4caf50, [-Math.PI / 2, 0, 0])); // XY
+  planeGroup.add(datumPlane(300, 300, 0xff5252, [0, 0, 0]));             // XZ
+  planeGroup.add(datumPlane(300, 300, 0x2196f3, [0, Math.PI / 2, 0]));   // YZ
+
+  // Axis labels (simple sprites would be better but text is fine via HTML overlay later)
+  if (mode === 'sketch') {
+    const size = 420;
+    const mat = (col) => new THREE.MeshBasicMaterial({
+      color: col, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false
+    });
+    if (state.sketchPlane === 'xy') {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(0x4da3ff));
+      p.rotation.x = -Math.PI/2; planeGroup.add(p);
+    } else if (state.sketchPlane === 'xz') {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(0x3ddc84));
+      planeGroup.add(p);
+    } else {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(0xff9f43));
+      p.rotation.y = Math.PI/2; planeGroup.add(p);
+    }
+  }
+}
+function renderSketch() {
+  if (!sketchGroup) return;
+  while (sketchGroup.children.length) {
+    const c = sketchGroup.children[0];
+    sketchGroup.remove(c); c.geometry?.dispose();
+  }
+  const yOff = 0.2;
+  sketch.entities.forEach(e => {
+    let pts = [];
+    if (e.type === 'line') pts = e.points.map(p => planeToWorld(p));
+    if (e.type === 'rect') {
+      const [a,b] = e.points;
+      pts = [{x:a.x,z:a.z},{x:b.x,z:a.z},{x:b.x,z:b.z},{x:a.x,z:b.z},{x:a.x,z:a.z}].map(p => planeToWorld(p));
+    }
+    if (e.type === 'circle') {
+      const c = e.points[0];
+      for (let i = 0; i <= 48; i++) {
+        const t = i / 48 * Math.PI * 2;
+        pts.push(planeToWorld({x: c.x + e.r * Math.cos(t), z: c.z + e.r * Math.sin(t)}));
+      }
+    }
+    if (pts.length < 2) return;
+    const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, p.y + yOff, p.z)));
+    const col = e === sketch.selected ? 0xff9f43 : 0x4da3ff;
+    sketchGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({color: col})));
+  });
+  if (sketch.drawing?.start && sketch.drawing?.cur) {
+    const a = planeToWorld(sketch.drawing.start);
+    const b = planeToWorld(sketch.drawing.cur);
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(a.x, a.y + yOff, a.z),
+      new THREE.Vector3(b.x, b.y + yOff, b.z)
+    ]);
+    sketchGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xff9f43})));
+  }
+}
+function planeToWorld(p) {
+  if (state.sketchPlane === 'xy') return {x: p.x, y: 0, z: p.z};
+  if (state.sketchPlane === 'xz') return {x: p.x, y: p.z, z: 0};
+  return {x: 0, y: p.x, z: p.z};
+}
+function worldToPlane(pt) {
+  if (state.sketchPlane === 'xy') return {x: +pt.x.toFixed(1), z: +pt.z.toFixed(1)};
+  if (state.sketchPlane === 'xz') return {x: +pt.x.toFixed(1), z: +pt.y.toFixed(1)};
+  return {x: +pt.y.toFixed(1), z: +pt.z.toFixed(1)};
+}
+function groundPoint(clientX, clientY) {
+  if (!renderer || !camera) return null;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const m = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(m, camera);
+  let plane;
+  if (state.sketchPlane === 'xy') plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+  else if (state.sketchPlane === 'xz') plane = new THREE.Plane(new THREE.Vector3(0,0,1), 0);
+  else plane = new THREE.Plane(new THREE.Vector3(1,0,0), 0);
+  const p = new THREE.Vector3();
+  return ray.ray.intersectPlane(plane, p) ? p : null;
+}
+function finishSketchEntity() {
+  const d = sketch.drawing;
+  if (!d) return;
+  if (d.type === 'line' && d.start && d.cur) {
+    let a = {...d.start}, b = {...d.cur};
+    const dx = b.x - a.x, dz = b.z - a.z;
+    if (Math.abs(dz) < Math.abs(dx) * 0.08) b.z = a.z;
+    else if (Math.abs(dx) < Math.abs(dz) * 0.08) b.x = a.x;
+    sketch.entities.push({type:'line', points:[a,b]});
+  }
+  if (d.type === 'rect' && d.start && d.cur)
+    sketch.entities.push({type:'rect', points:[d.start, d.cur]});
+  if (d.type === 'circle' && d.start && d.cur) {
+    const r = Math.hypot(d.cur.x - d.start.x, d.cur.z - d.start.z);
+    if (r > 0.5) sketch.entities.push({type:'circle', points:[d.start], r});
+  }
+  sketch.selected = sketch.entities[sketch.entities.length - 1] || null;
+  sketch.drawing = null;
+  renderSketch(); updateDims(); snap();
+}
+function extrudeSketch() {
+  const e = sketch.selected;
+  if (!e || !['rect','circle'].includes(e.type))
+    return status('Select a closed profile (rect or circle)', true);
+
+  let shape = new THREE.Shape();
+  if (e.type === 'rect') {
+    const [a,b] = e.points;
+    shape.moveTo(a.x, a.z); shape.lineTo(b.x, a.z); shape.lineTo(b.x, b.z); shape.lineTo(a.x, b.z); shape.closePath();
+  } else {
+    shape.absarc(e.points[0].x, e.points[0].z, e.r, 0, Math.PI*2, false);
+  }
+  const depth = 30;
+  const g = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled: false});
+  if (state.sketchPlane === 'xy') g.rotateX(-Math.PI/2);
+  else if (state.sketchPlane === 'yz') g.rotateY(Math.PI/2);
+
+  state.counter++;
+  const f = {
+    id: state.counter, name: 'Extrude ' + state.counter, type: 'extrude',
+    x:0, y:depth/2, z:0, vol:0, _geom:g
+  };
+  if (e.type === 'rect') {
+    const [a,b] = e.points;
+    f.vol = Math.abs((b.x-a.x)*(b.z-a.z)) * depth;
+  } else f.vol = Math.PI * e.r * e.r * depth;
+
+  state.features.push(f); state.selected = f;
+  sketch.entities = sketch.entities.filter(x => x !== e);
+  sketch.selected = null;
+  rebuild(); analyse(); renderSketch(); updateDims(); snap(); fitView();
+  status('Extruded');
+}
+
+/* ========== FEA (local) ========== */
+function tetVolume(p0,p1,p2,p3) {
+  const m = new THREE.Matrix4().set(1,p0.x,p0.y,p0.z,1,p1.x,p1.y,p1.z,1,p2.x,p2.y,p2.z,1,p3.x,p3.y,p3.z);
+  return m.determinant() / 6;
+}
+function tetStiffness(nodes, E, nu) {
+  const V = Math.abs(tetVolume(...nodes));
+  if (V < 1e-12) return null;
+  const beta=[], gamma=[], delta=[];
+  const idx = [[1,2,3],[0,2,3],[0,1,3],[0,1,2]];
+  const sign = [1,-1,1,-1];
+  for (let i=0;i<4;i++) {
+    const [a,b,c] = idx[i].map(j => nodes[j]);
+    beta[i]  = sign[i]*((b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y));
+    gamma[i] = sign[i]*((b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z));
+    delta[i] = sign[i]*((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x));
+  }
+  const s = 1/(6*V);
+  const lam = E*nu/((1+nu)*(1-2*nu)), mu = E/(2*(1+nu));
+  const D = [[lam+2*mu,lam,lam,0,0,0],[lam,lam+2*mu,lam,0,0,0],[lam,lam,lam+2*mu,0,0,0],[0,0,0,mu,0,0],[0,0,0,0,mu,0],[0,0,0,0,0,mu]];
+  const B = Array.from({length:6},()=>Array(12).fill(0));
+  for (let i=0;i<4;i++) {
+    const bx=beta[i]*s, by=gamma[i]*s, bz=delta[i]*s;
+    B[0][i*3]=bx; B[1][i*3+1]=by; B[2][i*3+2]=bz;
+    B[3][i*3]=by; B[3][i*3+1]=bx; B[4][i*3+1]=bz; B[4][i*3+2]=by; B[5][i*3]=bz; B[5][i*3+2]=bx;
+  }
+  const DB = Array.from({length:6},()=>Array(12).fill(0));
+  for (let i=0;i<6;i++) for (let j=0;j<12;j++) for (let k=0;k<6;k++) DB[i][j]+=D[i][k]*B[k][j];
+  const Ke = Array.from({length:12},()=>Array(12).fill(0));
+  for (let i=0;i<12;i++) for (let j=0;j<12;j++) for (let k=0;k<6;k++) Ke[i][j]+=B[k][i]*DB[k][j]*V;
+  return {Ke, V};
+}
+function conjugateGradient(Arows, b, n, maxIt=280, tol=1e-6) {
+  const x = new Float64Array(n), r = new Float64Array(b), p = new Float64Array(b);
+  let rsold = 0; for (let i=0;i<n;i++) rsold += r[i]*r[i];
+  if (rsold < 1e-20) return x;
+  for (let it=0; it<maxIt; it++) {
+    const Ap = new Float64Array(n);
+    for (let i=0;i<n;i++) { let s=0; Arows[i].forEach((v,j)=>s+=v*p[j]); Ap[i]=s; }
+    let pAp=0; for (let i=0;i<n;i++) pAp+=p[i]*Ap[i];
+    if (Math.abs(pAp)<1e-30) break;
+    const alpha = rsold/pAp;
+    for (let i=0;i<n;i++) { x[i]+=alpha*p[i]; r[i]-=alpha*Ap[i]; }
+    let rsnew=0; for (let i=0;i<n;i++) rsnew+=r[i]*r[i];
+    if (Math.sqrt(rsnew) < tol*Math.sqrt(rsold+1e-30)) break;
+    const beta = rsnew/rsold;
+    for (let i=0;i<n;i++) p[i]=r[i]+beta*p[i];
+    rsold = rsnew;
+  }
+  return x;
+}
+function runFEA() {
+  if (!sim.bcs.some(b => ['fixed','pinned','roller'].includes(b.type)))
+    return status('Add at least one fixture', true);
+  if (!state.features.length) return status('Add geometry first', true);
+  status('Building tetrahedral mesh & solving…');
+  $('#badge').textContent = 'SOLVING'; $('#badge').className = 'badge';
+
+  setTimeout(() => {
+    try {
+      const mp = matProps(state.material);
+      const bb = new THREE.Box3().setFromObject(group);
+      if (bb.isEmpty()) throw new Error('Empty model');
+      const min = bb.min.clone().subScalar(1), max = bb.max.clone().addScalar(1);
+      const size = max.clone().sub(min);
+      const n = Math.max(3, Math.min(9, Math.round(sim.meshDensity * 0.55)));
+      const nx = n, ny = Math.max(2, Math.round(n * size.y / Math.max(size.x, size.z, 1))), nz = n;
+      const dx = size.x/(nx-1||1), dy = size.y/(ny-1||1), dz = size.z/(nz-1||1);
+      const nodes = [];
+      const nid = (i,j,k) => i + j*nx + k*nx*ny;
+      for (let k=0;k<nz;k++) for (let j=0;j<ny;j++) for (let i=0;i<nx;i++)
+        nodes.push(new THREE.Vector3(min.x+i*dx, min.y+j*dy, min.z+k*dz));
+      const active = new Uint8Array(nodes.length);
+      state.features.forEach(f => {
+        if (f.type === 'hole') return;
+        const cx=f.x||0, cy=f.y||0, cz=f.z||0;
+        const hx=(f.w||f.od||60)/2+dx, hy=(f.h||f.t||f.len||f.b||40)/2+dy, hz=(f.d||f.od||60)/2+dz;
+        nodes.forEach((p,i) => {
+          if (Math.abs(p.x-cx)<=hx && Math.abs(p.y-cy)<=hy && Math.abs(p.z-cz)<=hz) active[i]=1;
+        });
+      });
+      const tets = [];
+      const hexTets = (a,b,c,d,e,f,g,h) => [[a,b,d,e],[b,c,d,g],[b,d,e,g],[d,e,g,h],[b,e,f,g]];
+      for (let k=0;k<nz-1;k++) for (let j=0;j<ny-1;j++) for (let i=0;i<nx-1;i++) {
+        const a=nid(i,j,k),b=nid(i+1,j,k),c=nid(i+1,j+1,k),d=nid(i,j+1,k);
+        const e=nid(i,j,k+1),f=nid(i+1,j,k+1),g=nid(i+1,j+1,k+1),h=nid(i,j+1,k+1);
+        const ids=[a,b,c,d,e,f,g,h];
+        if (ids.filter(id=>active[id]).length < 4) continue;
+        hexTets(a,b,c,d,e,f,g,h).forEach(t => { if (t.every(id=>active[id])) tets.push(t); });
+      }
+      if (!tets.length) throw new Error('No tetrahedral elements');
+      const dofOf = new Int32Array(nodes.length*3).fill(-1);
+      let ndof = 0;
+      const fixedNode = new Uint8Array(nodes.length);
+      sim.bcs.forEach(b => {
+        if (!['fixed','pinned','roller'].includes(b.type)) return;
+        let best=-1, bd=1e30;
+        nodes.forEach((p,i) => { if (!active[i]) return; const d=p.distanceTo(b.point); if (d<bd){bd=d;best=i} });
+        if (best>=0) fixedNode[best]=1;
+      });
+      for (let i=0;i<nodes.length;i++) {
+        if (!active[i] || fixedNode[i]) continue;
+        dofOf[i*3]=ndof++; dofOf[i*3+1]=ndof++; dofOf[i*3+2]=ndof++;
+      }
+      if (ndof < 3) throw new Error('Too many constraints');
+      const A = Array.from({length:ndof}, () => new Map());
+      const addK = (r,c,v) => { if (r<0||c<0) return; A[r].set(c, (A[r].get(c)||0)+v); };
+      let nElem=0;
+      tets.forEach(t => {
+        const pn = t.map(i => nodes[i]);
+        const st = tetStiffness(pn, mp.E, mp.nu);
+        if (!st) return; nElem++;
+        for (let a=0;a<4;a++) for (let b=0;b<4;b++) {
+          for (let da=0;da<3;da++) for (let db=0;db<3;db++) {
+            addK(dofOf[t[a]*3+da], dofOf[t[b]*3+db], st.Ke[a*3+da][b*3+db]);
+          }
+        }
+      });
+      const F = new Float64Array(ndof);
+      sim.bcs.forEach(b => {
+        if (b.type!=='force' && b.type!=='pressure' && b.type!=='gravity') return;
+        let best=-1, bd=1e30;
+        nodes.forEach((p,i) => {
+          if (!active[i]||fixedNode[i]) return;
+          const d=p.distanceTo(b.point); if (d<bd){bd=d;best=i}
+        });
+        if (b.type==='gravity') {
+          const mass = analyse();
+          let cnt=0; for (let i=0;i<nodes.length;i++) if(active[i]&&!fixedNode[i]) cnt++;
+          const per = cnt ? -(mass*9.81)/cnt : 0;
+          for (let i=0;i<nodes.length;i++) {
+            if (!active[i]||fixedNode[i]) continue;
+            const d=dofOf[i*3+1]; if (d>=0) F[d]+=per;
+          }
+          return;
+        }
+        if (best<0) return;
+        const mag = b.type==='pressure' ? (b.value||0.1)*300 : (b.value||1000);
+        const len = Math.hypot(b.dir?.x||0, b.dir?.y||-1, b.dir?.z||0)||1;
+        const comps = [(b.dir?.x||0)/len*mag, (b.dir?.y||-1)/len*mag, (b.dir?.z||0)/len*mag];
+        for (let d=0;d<3;d++) { const gi=dofOf[best*3+d]; if (gi>=0) F[gi]+=comps[d]; }
+      });
+      const u = conjugateGradient(A, F, ndof, 250, 1e-5);
+      let dispMax=0, stressMax=0;
+      const nodeDisp = new Float64Array(nodes.length), nodeStress = new Float64Array(nodes.length);
+      for (let i=0;i<nodes.length;i++) {
+        if (!active[i]) continue;
+        let dx=0,dy=0,dz=0;
+        if (!fixedNode[i]) {
+          const d0=dofOf[i*3],d1=dofOf[i*3+1],d2=dofOf[i*3+2];
+          dx=d0>=0?u[d0]:0; dy=d1>=0?u[d1]:0; dz=d2>=0?u[d2]:0;
+        }
+        const mag=Math.hypot(dx,dy,dz); nodeDisp[i]=mag; if (mag>dispMax) dispMax=mag;
+      }
+      tets.forEach(t => {
+        const pn = t.map(i => nodes[i]);
+        const st = tetStiffness(pn, mp.E, mp.nu); if (!st) return;
+        const ul = [];
+        for (let a=0;a<4;a++) for (let d=0;d<3;d++) {
+          const gi=dofOf[t[a]*3+d]; ul.push(gi>=0?u[gi]:0);
+        }
+        let e2=0;
+        for (let a=0;a<4;a++) { const ux=ul[a*3],uy=ul[a*3+1],uz=ul[a*3+2]; e2 += ux*ux+uy*uy+uz*uz; }
+        const sEst = mp.E * Math.sqrt(e2) / (4 * Math.max(Math.cbrt(st.V),1)) * 0.01;
+        t.forEach(ni => { nodeStress[ni]=Math.max(nodeStress[ni], sEst); if (sEst>stressMax) stressMax=sEst; });
+      });
+      stressMax = Math.max(stressMax, 0.01); dispMax = Math.max(dispMax, 1e-9);
+      const safety = mp.ys / stressMax;
+      sim.results = { stressMax, dispMax, safety, nElem, nNode: nodes.length, ndof };
+
+      const col = new THREE.Color();
+      [...group.children].forEach(m => {
+        if (!m.isMesh || !m.geometry?.attributes?.position) return;
+        const pos = m.geometry.attributes.position;
+        const colors = [];
+        const wp = new THREE.Vector3();
+        for (let vi=0; vi<pos.count; vi++) {
+          wp.fromBufferAttribute(pos, vi); m.localToWorld(wp);
+          let best=0, bd=1e30;
+          for (let i=0;i<nodes.length;i++) {
+            if (!active[i]) continue;
+            const d=wp.distanceToSquared(nodes[i]); if (d<bd){bd=d;best=i}
+          }
+          const t = nodeStress[best]/stressMax;
+          col.setHex(jet(Math.min(1,Math.max(0,t))));
+          colors.push(col.r,col.g,col.b);
+        }
+        m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+        m.material.vertexColors = true; m.material.color.set(0xffffff); m.material.needsUpdate = true;
+      });
+      $('#legMin').textContent = '0 MPa';
+      $('#legMax').textContent = stressMax.toFixed(1)+' MPa';
+      $('#legend').classList.add('show');
+      $('#badge').textContent = 'DONE'; $('#badge').className = 'badge ok';
+      renderSimResults(mp, nElem, ndof);
+      status(`FEA done: ${nElem} tets, ${ndof} DOFs`);
+    } catch(e) {
+      console.error(e);
+      status('FEA error: '+e.message, true);
+      $('#badge').textContent = 'ERROR';
+    }
+  }, 30);
+}
+function jet(t) {
+  t = Math.max(0, Math.min(1, t));
+  const r = Math.round(255*Math.min(1,Math.max(0,1.5-Math.abs(4*t-3))));
+  const g = Math.round(255*Math.min(1,Math.max(0,1.5-Math.abs(4*t-2))));
+  const b = Math.round(255*Math.min(1,Math.max(0,1.5-Math.abs(4*t-1))));
+  return (r<<16)|(g<<8)|b;
+}
+function clearResults() {
+  sim.results = null;
+  $('#legend').classList.remove('show');
+  if (!group) return;
+  [...group.children].forEach(m => {
+    if (!m.isMesh || !m.userData.feature) return;
+    m.material.vertexColors = false;
+    m.material.color.set(m.userData.feature.type==='pipe' ? 0x4da3ff : 0x3ddc84);
+  });
+}
+function renderSimResults(mp, nElem, ndof) {
+  const r = sim.results;
+  const body = $('#panelBody');
+  if (!body || mode !== 'sim') return;
+  const warn = r.safety < 1.5 ? `<div style="color:var(--red);margin-top:4px">⚠ Low safety factor</div>` : '';
+  body.innerHTML = `
+    <div style="font-size:10px;color:var(--purple);margin-bottom:6px">Linear tetrahedral FEA (local)</div>
+    <div style="font-size:12px;line-height:1.65">
+      Max stress: <b style="color:var(--accent)">${r.stressMax.toFixed(2)} MPa</b><br>
+      Max disp: <b style="color:var(--accent)">${r.dispMax.toFixed(4)} mm</b><br>
+      Safety: <b style="color:${r.safety<1.5?'var(--red)':'var(--accent)'}">${r.safety.toFixed(2)}</b><br>
+      Elements: ${nElem} · DOFs: ${ndof}<br>
+      ${state.material}<br>
+      E=${(mp.E/1000).toFixed(0)} GPa · Sy=${mp.ys} MPa
+    </div>${warn}
+    <button id="aiInterpret" style="width:100%;margin-top:10px" class="primary">AI Interpret Results</button>
+    <div style="font-size:10px;color:var(--muted);margin-top:8px">Educational solver.</div>
+  `;
+  $('#aiInterpret')?.addEventListener('click', () => interpretFEAWithAI(r, mp));
+}
+
+/* ========== AI (Groq) ========== */
+function getApiKey() { return localStorage.getItem('grokcad_groq_key') || ''; }
+function setApiKey(k) { localStorage.setItem('grokcad_groq_key', k.trim()); }
+async function callGroq(system, user) {
+  const key = getApiKey();
+  if (!key) { $('#keyModal').classList.add('show'); throw new Error('No API key'); }
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      messages: [{role:'system', content: system}, {role:'user', content: user}],
+      temperature: 0.2, max_tokens: 1200
+    })
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error('Groq error: ' + res.status + ' ' + t.slice(0,200));
+  }
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+function openAIPrompt() {
+  $('#aiPrompt').value = '';
+  $('#aiResponse').classList.remove('show');
+  $('#aiResponse').textContent = '';
+  $('#aiModal').classList.add('show');
+  setTimeout(() => $('#aiPrompt').focus(), 50);
+}
+async function runAI() {
+  const prompt = $('#aiPrompt').value.trim();
+  if (!prompt) return;
+  const btn = $('#aiRun');
+  btn.disabled = true; btn.textContent = 'Thinking…';
+  $('#aiResponse').classList.remove('show');
+  const featureSummary = state.features.map(f => { const c={...f}; delete c._geom; return c; });
+  const system = `You are a CAD assistant for GrokCAD Pro. Reply ONLY with a single JSON object (no markdown).
+Current mode: "${mode}".
+Actions: "add_feature"|"edit_feature"|"delete_feature"|"add_sketch"|"extrude"|"set_material"|"message"
+{
+  "action": "...",
+  "type": "box"|"plate"|"cylinder"|"pipe"|"hole"|...,
+  "id": number,
+  "params": {...},
+  "material": string,
+  "message": string
+}
+Features: ${JSON.stringify(featureSummary)}
+Sketch: ${JSON.stringify(sketch.entities)}
+Plane: ${state.sketchPlane}
+Material: ${state.material}`;
+  try {
+    const raw = await callGroq(system, prompt);
+    let json;
+    try { const m = raw.match(/\{[\s\S]*\}/); json = JSON.parse(m ? m[0] : raw); }
+    catch { json = {action:'message', message: raw}; }
+    applyAIAction(json);
+    $('#aiResponse').textContent = JSON.stringify(json, null, 2);
+    $('#aiResponse').classList.add('show');
+  } catch(e) {
+    status(e.message, true);
+    $('#aiResponse').textContent = e.message;
+    $('#aiResponse').classList.add('show');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Apply with AI';
+  }
+}
+function applyAIAction(j) {
+  if (!j || !j.action) return;
+  if (j.action === 'message') { status(j.message || 'AI reply'); return; }
+  if (j.action === 'set_material' && j.material && MATLIB[j.material]) {
+    state.material = j.material; analyse(); snap(); status('Material → ' + j.material); return;
+  }
+  if (j.action === 'add_feature' && j.type) {
+    const f = addFeature(j.type, j.params || {});
+    if (j.name) f.name = j.name; seat(f); rebuild(); analyse(); return;
+  }
+  if (j.action === 'edit_feature' && j.id) {
+    const f = state.features.find(x => x.id === j.id);
+    if (!f) return status('Feature not found', true);
+    Object.assign(f, j.params || {}); seat(f); rebuild(); analyse(); snap(); status('Edited ' + f.name); return;
+  }
+  if (j.action === 'delete_feature' && j.id) {
+    state.features = state.features.filter(x => x.id !== j.id);
+    if (state.selected?.id === j.id) state.selected = null;
+    rebuild(); analyse(); snap(); status('Deleted'); return;
+  }
+  if (j.action === 'add_sketch' && j.params) {
+    if (j.params.type === 'rect' && j.params.w && j.params.h) {
+      const cx = j.params.x || 0, cz = j.params.z || 0;
+      sketch.entities.push({type:'rect', points:[{x:cx-j.params.w/2,z:cz-j.params.h/2},{x:cx+j.params.w/2,z:cz+j.params.h/2}]});
+      sketch.selected = sketch.entities[sketch.entities.length-1];
+      renderSketch(); updateDims(); snap(); status('Sketch rect added');
+    } else if (j.params.type === 'circle' && j.params.r) {
+      sketch.entities.push({type:'circle', points:[{x:j.params.x||0,z:j.params.z||0}], r:j.params.r});
+      sketch.selected = sketch.entities[sketch.entities.length-1];
+      renderSketch(); updateDims(); snap(); status('Sketch circle added');
+    }
+    return;
+  }
+  if (j.action === 'extrude') { extrudeSketch(); return; }
+  status('AI action applied');
+}
+async function interpretFEAWithAI(r, mp) {
+  if (!getApiKey()) { $('#keyModal').classList.add('show'); return; }
+  status('Asking AI to interpret FEA…');
+  const system = `You are a mechanical engineer reviewing educational FEA results. Be concise (max 120 words).`;
+  const user = `Material: ${state.material}, E=${mp.E} MPa, Sy=${mp.ys} MPa.
+Max stress: ${r.stressMax.toFixed(2)} MPa, Max disp: ${r.dispMax.toFixed(4)} mm, Safety: ${r.safety.toFixed(2)}
+Elements: ${r.nElem}. Give a short engineering interpretation.`;
+  try {
+    const text = await callGroq(system, user);
+    status('AI interpretation ready');
+    alert(text);
+  } catch(e) { status(e.message, true); }
+}
+
+/* ========== UI / TOOLBARS ========== */
+const ICONS = {
+  box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  cylinder: '<ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"/>',
+  plate: '<path d="M3 15l9-5 9 5-9 5z"/><path d="M3 15v2l9 5 9-5v-2"/>',
+  hole: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
+  pipe: '<ellipse cx="12" cy="5" rx="5" ry="2"/><path d="M7 5v14c0 1.1 2.2 2 5 2s5-.9 5-2V5"/>',
+  del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  fixed: '<path d="M4 20h16M8 16v-6M12 16V6M16 16v-4M6 10l6-4 6 4"/>',
+  force: '<path d="M12 3v14M8 13l4 4 4-4M5 21h14"/>',
+  run: '<path d="M6 4l14 8-14 8z"/>',
+  line: '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>',
+  rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
+  circle: '<circle cx="12" cy="12" r="7"/>',
+  extrude: '<path d="M4 12h16M12 4v16"/>',
+  ai: '<path d="M12 2a4 4 0 014 4v2h2a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2h2V6a4 4 0 014-4z"/><circle cx="9" cy="14" r="1.2" fill="currentColor"/><circle cx="15" cy="14" r="1.2" fill="currentColor"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICONS[k]||''}</svg>`;
+
+function buildToolbars() {
+  const L = $('#left'), R = $('#right');
+  if (!L || !R) return;
+  L.innerHTML = ''; R.innerHTML = '';
+
+  // Visible section labels so toolbars are unmistakable
+  const label = (parent, text) => {
+    const el = document.createElement('div');
+    el.style.cssText = 'font-size:9px;font-weight:700;color:var(--muted);letter-spacing:0.5px;margin:2px 0 4px;text-align:center;width:100%';
+    el.textContent = text;
+    parent.appendChild(el);
+  };
+
+  const mk = (parent, title, ic, fn, primary) => {
+    const b = document.createElement('button');
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.innerHTML = svg(ic);
+    b.onclick = (e) => { e.stopPropagation(); fn(); };
+    if (primary) b.classList.add('primary');
+    parent.appendChild(b);
+    return b;
+  };
+
+  // ===== LEFT = FEATURE TOOLBAR (always visible) =====
+  label(L, mode === 'sim' ? 'FEA' : 'FEAT');
+  if (mode === 'sim') {
+    mk(L, 'Fixed support', 'fixed', () => { sim.pending = 'fixed'; status('Click model for Fixed support'); });
+    mk(L, 'Force', 'force', () => { sim.pending = 'force'; status('Click model to apply Force'); });
+    const sep = document.createElement('div'); sep.className = 'sep'; L.appendChild(sep);
+    mk(L, 'Fit View', 'fit', fitView);
+  } else {
+    mk(L, 'Box', 'box', () => { pending = 'box'; setMode('model'); status('Click viewport to place Box'); });
+    mk(L, 'Plate', 'plate', () => { pending = 'plate'; setMode('model'); status('Click viewport to place Plate'); });
+    mk(L, 'Cylinder', 'cylinder', () => { pending = 'cylinder'; setMode('model'); status('Click viewport to place Cylinder'); });
+    mk(L, 'Pipe', 'pipe', () => { pending = 'pipe'; setMode('model'); status('Click viewport to place Pipe'); });
+    mk(L, 'Hole', 'hole', () => { pending = 'hole'; setMode('model'); status('Click viewport to place Hole'); });
+    const sep = document.createElement('div'); sep.className = 'sep'; L.appendChild(sep);
+    mk(L, 'Delete', 'del', () => {
+      if (!state.selected) return status('Select a feature first', true);
+      const n = state.selected.name;
+      state.features = state.features.filter(f => f !== state.selected);
+      state.selected = null; rebuild(); analyse(); snap(); status('Deleted ' + n);
+    });
+    mk(L, 'Fit View', 'fit', fitView);
+  }
+
+  // ===== RIGHT = SKETCH TOOLBAR (always visible) =====
+  label(R, mode === 'sim' ? 'RUN' : 'SKETCH');
+  if (mode === 'sim') {
+    mk(R, 'Run FEA', 'run', runFEA, true);
+    mk(R, 'AI Prompt', 'ai', openAIPrompt);
+  } else {
+    mk(R, 'Line', 'line', () => {
+      sketch.tool = 'line';
+      setMode('sketch');
+      status('Sketch tool: Line');
+    });
+    mk(R, 'Rectangle', 'rect', () => {
+      sketch.tool = 'rect';
+      setMode('sketch');
+      status('Sketch tool: Rectangle');
+    });
+    mk(R, 'Circle', 'circle', () => {
+      sketch.tool = 'circle';
+      setMode('sketch');
+      status('Sketch tool: Circle');
+    });
+    const sepR = document.createElement('div'); sepR.className = 'sep'; R.appendChild(sepR);
+    mk(R, 'Extrude', 'extrude', () => {
+      setMode('sketch');
+      extrudeSketch();
+    }, true);
+    mk(R, 'AI Prompt', 'ai', openAIPrompt);
+  }
+}
+function renderFeatureList() {
+  if (mode !== 'model') return;
+  const body = $('#panelBody');
+  if (!body) return;
+  body.innerHTML = '';
+  state.features.forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'feat' + (f === state.selected ? ' sel' : '');
+    d.innerHTML = `<span>${f.name}</span><span class="del">×</span>`;
+    d.onclick = e => {
+      if (e.target.classList.contains('del')) {
+        state.features = state.features.filter(x => x !== f);
+        if (state.selected === f) state.selected = null;
+        rebuild(); analyse(); snap(); return;
+      }
+      state.selected = f; rebuild();
+    };
+    body.appendChild(d);
+  });
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:4px;margin-top:10px;flex-wrap:wrap';
+  [['Dup', duplicateSelected], ['Mirror', mirrorSelected], ['Edit', () => { if (state.selected) openEdit(state.selected); }]].forEach(([lab, fn]) => {
+    const b = document.createElement('button'); b.textContent = lab; b.onclick = fn; row.appendChild(b);
+  });
+  body.appendChild(row);
+}
+function openEdit(f) {
+  const body = $('#panelBody');
+  body.innerHTML = `<div style="font-size:12px;margin-bottom:8px;color:var(--accent)">Edit ${f.name}</div>`;
+  const fields = {
+    box: [['w','Width'],['h','Height'],['d','Depth']],
+    plate: [['w','Width'],['t','Thickness'],['d','Depth']],
+    cylinder: [['od','Outer Ø'],['len','Length']],
+    hole: [['od','Diameter'],['depth','Depth']],
+    pipe: [['od','Outer Ø'],['id','Inner Ø'],['len','Length']],
+    flange: [['od','Outer Ø'],['t','Thickness']],
+    bracket: [['a','A'],['b','B'],['t','Thickness'],['w','Width']]
+  };
+  (fields[f.type] || []).forEach(([k, lab]) => {
+    const row = document.createElement('div'); row.className = 'input-row';
+    row.innerHTML = `<span>${lab}</span>`;
+    const i = document.createElement('input'); i.type = 'number'; i.value = f[k]; i.step = '0.1';
+    i.onchange = () => { const v = +i.value; if (v > 0) { f[k] = v; rebuild(); analyse(); snap(); updateDims(); } };
+    row.appendChild(i); body.appendChild(row);
+  });
+  ['x','y','z'].forEach(k => {
+    const row = document.createElement('div'); row.className = 'input-row';
+    row.innerHTML = `<span>${k.toUpperCase()}</span>`;
+    const i = document.createElement('input'); i.type = 'number'; i.value = f[k] || 0; i.step = '0.1';
+    i.onchange = () => { f[k] = +i.value || 0; rebuild(); analyse(); snap(); updateDims(); };
+    row.appendChild(i); body.appendChild(row);
+  });
+}
+function setMode(m) {
+  mode = m;
+  document.body.classList.toggle('sim', m === 'sim');
+  $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  $('#modeBadge').textContent = m.toUpperCase();
+  $('#sidePanel').classList.add('show');
+  $('#panelTitle').textContent = m === 'model' ? 'Feature Tree' : m === 'sim' ? 'FEA Study' : 'Sketch';
+  $('#planeBar').classList.toggle('show', m === 'sketch');
+  updatePlaneVisual();
+
+  if (m === 'sim') {
+    $('#panelBody').innerHTML = `
+      <label style="font-size:11px;color:var(--muted)">Material</label>
+      <select id="matSel" style="width:100%;margin:4px 0 8px"></select>
+      <label style="font-size:11px;color:var(--muted)">Mesh density <span id="mdv">${sim.meshDensity}</span></label>
+      <input id="md" type="range" min="4" max="14" value="${sim.meshDensity}" style="width:100%"/>
+      <div id="bcList" style="margin-top:8px;font-size:11px;color:var(--muted)">No BCs yet</div>
+      <div style="font-size:10px;color:var(--orange);margin-top:8px">Local tet FEA · AI interpretation available</div>
+    `;
+    const sel = $('#matSel');
+    Object.keys(MATLIB).forEach(k => {
+      const o = document.createElement('option'); o.value = k; o.textContent = k;
+      if (k === state.material) o.selected = true; sel.appendChild(o);
+    });
+    sel.onchange = () => { state.material = sel.value; analyse(); snap(); };
+    $('#md').oninput = e => { sim.meshDensity = +e.target.value; $('#mdv').textContent = sim.meshDensity; };
+    renderBCList();
+  } else if (m === 'model') {
+    renderFeatureList();
+  } else {
+    $('#panelBody').innerHTML = `<div style="font-size:12px;color:var(--muted)">Select plane (XY/XZ/YZ), draw Line / Rect / Circle, then Extrude.<br><br>Tap blue dimension labels to edit.</div>`;
+  }
+  buildToolbars();
+  updateDims();
+  status(m === 'sim' ? 'FEA mode' : m === 'sketch' ? 'Sketch mode — plane locked' : 'Model mode');
+}
+function renderBCList() {
+  const l = $('#bcList'); if (!l) return;
+  if (!sim.bcs.length) { l.textContent = 'No BCs yet'; return; }
+  l.innerHTML = sim.bcs.map(b =>
+    `${b.type} @ (${b.point.x.toFixed(0)},${b.point.y.toFixed(0)},${b.point.z.toFixed(0)})`
+  ).join('<br>');
+}
+function addBC(type, point) {
+  const value = type === 'force' ? 1000 : 0;
+  sim.bcs.push({ type, point: point.clone(), value, dir: {x:0, y:-1, z:0} });
+  renderBCList(); snap(); status(type + ' added');
+}
+
+/* ========== VIEW ========== */
+function bounds() {
+  const b = new THREE.Box3();
+  if (group && group.children.length) b.setFromObject(group);
+  return b;
+}
+function fitView() {
+  if (!camera) return;
+  const b = bounds();
+  if (b.isEmpty()) {
+    camera.position.set(220, 180, 280);
+    camera.lookAt(0, 0, 0);
+    updateDims();
+    return;
+  }
+  const c = b.getCenter(new THREE.Vector3());
+  const s = b.getSize(new THREE.Vector3());
+  const r = Math.max(s.x, s.y, s.z) * 0.5 || 50;
+  const d = r / Math.tan(camera.fov * Math.PI / 360) * 1.3;
+  const dir = camera.position.clone().sub(c).normalize();
+  if (!dir.lengthSq()) dir.set(0.7, 0.55, 0.85);
+  camera.position.copy(c).addScaledVector(dir, d);
+  camera.lookAt(c);
+  updateDims();
+}
+
+/* ========== SAVE / LOAD / STL ========== */
+function saveProject() {
+  const proj = {
+    version: 4,
+    features: state.features.map(f => { const c={...f}; delete c._geom; return c; }),
+    material: state.material, sketchPlane: state.sketchPlane,
+    bcs: sim.bcs.map(b => ({...b, point:{x:b.point.x,y:b.point.y,z:b.point.z}})),
+    sketch: sketch.entities, counter: state.counter
+  };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(proj, null, 2)], {type:'application/json'}));
+  a.download = 'grokcad_pro.json'; a.click();
+  status('Saved');
+}
+function loadProject(file) {
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const p = JSON.parse(e.target.result);
+      history.lock = true;
+      state.features = p.features || []; state.counter = p.counter || state.features.length;
+      state.material = p.material || 'Steel (A36)'; state.selected = null;
+      state.sketchPlane = p.sketchPlane || 'xy';
+      sim.bcs = (p.bcs || []).map(b => ({...b, point: new THREE.Vector3(b.point.x, b.point.y, b.point.z)}));
+      sketch.entities = p.sketch || [];
+      rebuild(); analyse(); renderSketch(); updatePlaneVisual(); clearResults(); updateDims();
+      history.lock = false; snap(); fitView(); status('Loaded');
+    } catch(err) { status('Load failed: ' + err.message, true); }
+  };
+  rd.readAsText(file);
+}
+function exportSTL() {
+  if (!group) return;
+  let o = 'solid grokcad\n';
+  [...group.children].forEach(m => {
+    if (!m.isMesh || !m.geometry) return;
+    const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(p, i);
+      const b = new THREE.Vector3().fromBufferAttribute(p, i+1);
+      const d = new THREE.Vector3().fromBufferAttribute(p, i+2);
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize();
+      o += ` facet normal ${n.x} ${n.y} ${n.z}\n outer loop\n`;
+      [a,b,d].forEach(v => o += `  vertex ${v.x} ${v.y} ${v.z}\n`);
+      o += ' endloop\nendfacet\n';
+    }
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([o + 'endsolid grokcad\n'], {type:'text/plain'}));
+  a.download = 'grokcad_pro.stl'; a.click();
+}
+
+/* ========== EVENTS ========== */
+function attachEvents() {
+  const c = renderer ? renderer.domElement : $('#viewport');
+  let orbit = null, pts = new Map(), pinch = 0;
+
+  const getPointerPos = (e) => ({x: e.clientX, y: e.clientY});
+
+  c.addEventListener('pointerdown', e => {
+    const now = Date.now();
+    const isDouble = (now - lastTap < 320);
+    lastTap = now;
+
+    c.setPointerCapture?.(e.pointerId);
+    pts.set(e.pointerId, getPointerPos(e));
+    if (pts.size === 2) {
+      const p = [...pts.values()];
+      pinch = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      return;
+    }
+
+    if (!hasWebGL) return;
+
+    if (mode === 'sim') {
+      const rect = c.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(
+        ((e.clientX - rect.left)/rect.width)*2 - 1,
+        -((e.clientY - rect.top)/rect.height)*2 + 1
+      ), camera);
+      const hit = ray.intersectObjects([...group.children].filter(o => o.isMesh), true)[0];
+      if (sim.pending && hit) { addBC(sim.pending, hit.point.clone()); sim.pending = null; return; }
+      if (hit && sim.results) { status(`Probe ≈ up to ${sim.results.stressMax.toFixed(1)} MPa`); return; }
+    }
+
+    if (mode === 'sketch') {
+      const g = groundPoint(e.clientX, e.clientY);
+      if (!g) return;
+      const local = worldToPlane(g);
+      sketch.drawing = { type: sketch.tool, start: {...local}, cur: {...local} };
+      return;
+    }
+
+    if (pending) {
+      const g = groundPoint(e.clientX, e.clientY);
+      if (g) {
+        const f = addFeature(pending, {x:+g.x.toFixed(1), z:+g.z.toFixed(1)});
+        seat(f); rebuild(); analyse(); fitView();
+      }
+      pending = null;
+      return;
+    }
+
+    // select
+    const rect = c.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(
+      ((e.clientX - rect.left)/rect.width)*2 - 1,
+      -((e.clientY - rect.top)/rect.height)*2 + 1
+    ), camera);
+    const hit = ray.intersectObjects([...group.children].filter(o => o.isMesh), true)[0];
+    state.selected = hit?.object?.userData?.feature || hit?.object?.parent?.userData?.feature || null;
+    rebuild();
+
+    if (isDouble && !hit) {
+      openAIPrompt();
+      return;
+    }
+
+    orbit = {x:e.clientX, y:e.clientY};
+  });
+
+  c.addEventListener('pointerup', e => {
+    pts.delete(e.pointerId);
+    if (mode === 'sketch' && sketch.drawing?.start) finishSketchEntity();
+    orbit = null;
+  });
+
+  c.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, getPointerPos(e));
+    if (pts.size === 2 && hasWebGL) {
+      const p = [...pts.values()];
+      const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      if (pinch > 0 && d > 0) {
+        const b = bounds();
+        if (!b.isEmpty()) {
+          const c0 = b.getCenter(new THREE.Vector3());
+          const dir = camera.position.clone().sub(c0);
+          const nd = Math.max(40, dir.length() * (pinch / d));
+          camera.position.copy(c0).addScaledVector(dir.normalize(), nd);
+          camera.lookAt(c0); updateDims();
+        }
+        pinch = d;
+      }
+      return;
+    }
+    if (mode === 'sketch' && sketch.drawing?.start) {
+      const g = groundPoint(e.clientX, e.clientY);
+      if (g) { sketch.drawing.cur = worldToPlane(g); renderSketch(); }
+      return;
+    }
+    if (orbit && hasWebGL) {
+      const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
+      orbit = {x:e.clientX, y:e.clientY};
+      const b = bounds();
+      const target = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
+      const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(target));
+      s.theta -= dx * 0.005;
+      s.phi = Math.max(0.12, Math.min(Math.PI - 0.12, s.phi - dy * 0.005));
+      camera.position.setFromSpherical(s).add(target);
+      camera.lookAt(target); updateDims();
+    }
+  });
+
+  c.addEventListener('pointercancel', e => {
+    pts.delete(e.pointerId); orbit = null;
+    if (mode === 'sketch') sketch.drawing = null;
+  });
+
+  c.addEventListener('wheel', e => {
+    if (!hasWebGL) return;
+    e.preventDefault();
+    const b = bounds(); if (b.isEmpty()) return;
+    const c0 = b.getCenter(new THREE.Vector3());
+    const dir = camera.position.clone().sub(c0);
+    const nd = Math.max(30, dir.length() + e.deltaY * 0.06);
+    camera.position.copy(c0).addScaledVector(dir.normalize(), nd);
+    camera.lookAt(c0); updateDims();
+  }, {passive: false});
+
+  $$('#planeBar button').forEach(b => {
+    b.onclick = () => {
+      state.sketchPlane = b.dataset.plane;
+      $$('#planeBar button').forEach(x => x.classList.toggle('active', x === b));
+      updatePlaneVisual(); renderSketch(); updateDims();
+      status('Sketch plane: ' + state.sketchPlane.toUpperCase());
+    };
+  });
+
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key === 'z') { e.preventDefault(); undo(); }
+    else if (ctrl && (e.key === 'y' || e.key === 'Z')) { e.preventDefault(); redo(); }
+    else if (ctrl && e.key === 's') { e.preventDefault(); saveProject(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (state.selected && mode === 'model') {
+        e.preventDefault();
+        const n = state.selected.name;
+        state.features = state.features.filter(f => f !== state.selected);
+        state.selected = null; rebuild(); analyse(); snap(); status('Deleted ' + n);
+      }
+    }
+    else if (e.key === 'f' || e.key === 'F') fitView();
+    else if (e.key === 'd' || e.key === 'D') duplicateSelected();
+    else if (e.key === 'm' || e.key === 'M') mirrorSelected();
+    else if (e.key === 'h' || e.key === 'H') $('#helpModal').classList.add('show');
+    else if (e.key === 'Escape') {
+      pending = null; sim.pending = null;
+      $('#aiModal').classList.remove('show');
+      $('#dimModal').classList.remove('show');
+      $('#helpModal').classList.remove('show');
+      $('#keyModal').classList.remove('show');
+    }
+  });
+
+  $('#btnUndo').onclick = undo;
+  $('#btnRedo').onclick = redo;
+  $('#btnMore').onclick = () => {
+    const choice = prompt('1 = Save JSON\n2 = Load JSON\n3 = Export STL\n4 = API Key\n5 = Help', '1');
+    if (choice === '1') saveProject();
+    else if (choice === '2') {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = '.json';
+      inp.onchange = e => { if (e.target.files[0]) loadProject(e.target.files[0]); };
+      inp.click();
+    }
+    else if (choice === '3') exportSTL();
+    else if (choice === '4') $('#keyModal').classList.add('show');
+    else if (choice === '5') $('#helpModal').classList.add('show');
+  };
+
+  $('#panelClose').onclick = () => $('#sidePanel').classList.remove('show');
+  $('#aiCancel').onclick = () => $('#aiModal').classList.remove('show');
+  $('#aiRun').onclick = runAI;
+  $('#helpClose').onclick = () => $('#helpModal').classList.remove('show');
+  $('#keySave').onclick = () => { setApiKey($('#apiKeyIn').value); $('#keyModal').classList.remove('show'); status('API key saved'); };
+  $('#keyCancel').onclick = () => $('#keyModal').classList.remove('show');
+  $$('#tabs button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+  $('#mobLeft').onclick = () => {
+    $('#left').classList.toggle('showMobile');
+    $('#right').classList.remove('showMobile');
+  };
+  $('#mobRight').onclick = () => {
+    $('#right').classList.toggle('showMobile');
+    $('#left').classList.remove('showMobile');
+  };
+}
+
+/* ========== INIT — resilient ========== */
+function init() {
+  // 1. Always build UI first so toolbars are never missing
+  buildToolbars();
+  setMode('model');
+  status('Building model space…');
+
+  const el = $('#viewport');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x3a3a40); // medium grey model space
+
+  camera = new THREE.PerspectiveCamera(45, el.clientWidth / Math.max(el.clientHeight, 1), 0.1, 6000);
+  camera.position.set(240, 190, 300);
+
+  // 2. Try WebGL — if it fails, still keep UI alive
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(el.clientWidth, el.clientHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    el.appendChild(renderer.domElement);
+    hasWebGL = true;
+  } catch (err) {
+    console.error('WebGL failed', err);
+    hasWebGL = false;
+    $('#noWebGL').classList.add('show');
+    status('WebGL unavailable — UI only', true);
+  }
+
+  // Lights & groups (safe even without renderer)
+  scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.85);
+  dl.position.set(180, 350, 160); scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffffff, 0.28);
+  dl2.position.set(-120, 80, -100); scene.add(dl2);
+
+  group = new THREE.Group(); scene.add(group);
+  sketchGroup = new THREE.Group(); scene.add(sketchGroup);
+  planeGroup = new THREE.Group(); scene.add(planeGroup);
+  dimGroup = new THREE.Group(); scene.add(dimGroup);
+
+  // Always-visible model space definition (grid + axes)
+  updatePlaneVisual();
+
+  if (hasWebGL) {
+    new ResizeObserver(() => {
+      if (!renderer) return;
+      camera.aspect = el.clientWidth / Math.max(el.clientHeight, 1);
+      camera.updateProjectionMatrix();
+      renderer.setSize(el.clientWidth, el.clientHeight);
+      updateDims();
+    }).observe(el);
+
+    attachEvents();
+
+    // Starter geometry so the model space is clearly occupied
+    addFeature('plate', {name: 'Base plate', w: 200, d: 140, t: 12, y: 6});
+    fitView();
+    snap();
+    status('GrokCAD Pro ready — toolbars + model space active');
+
+    (function loop() {
+      requestAnimationFrame(loop);
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    })();
+  } else {
+    // Still attach basic UI events
+    attachEvents();
+    status('UI ready (no 3D context)');
+  }
+}
+
+// Start as soon as DOM is ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
